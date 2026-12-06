@@ -32,9 +32,14 @@ Pour intégrer les données collectées par le script, vous devez déclarer un c
 - Vérifiez la syntaxe de votre configuration depuis les Outils de développement de Home Assistant.
 - Redémarrez totalement votre instance Home Assistant pour que le capteur "Water Quality" (`sensor.water_quality`) apparaisse.
 
-## Carte Dashboard
+## Cartes Dashboard
 
-Vous pouvez utiliser le code YAML présent dans `dashboard_card.yaml` pour afficher une carte sur votre tableau de bord. Cette carte est basée sur [Mushroom Cards](https://github.com/piitaya/lovelace-mushroom), il est donc recommandé de l'installer via HACS au préalable.
+Deux templates YAML prêts à l'emploi pour les vues **Sections** (Home Assistant 2026.5+ et [Mushroom Cards v5+](https://github.com/piitaya/lovelace-mushroom)) sont fournis :
+
+- **`dashboard_card.yaml`** : section de synthèse (statut conformité + réseau, grille 2×3 d'indicateurs colorés — bactériologie, physico-chimie, nitrates NO₃, calcaire qualifié, pH, ancienneté du prélèvement — et raccourcis vers les analyses détaillées et le portail ARS).
+- **`dashboard_details_card.yaml`** : sous-vue complète (`subview: true`) classant automatiquement tous les paramètres de `parameters` en 4 thématiques (*Bactériologie*, *Désinfection & Organoleptique*, *Minéraux & Calcaire*, *Nitrates, Azote & Autres*).
+
+Pensez à adapter `navigation_path` et `back_path` si l'URL de votre dashboard diffère de `/securite-alimentaire/`.
 
 ## Données fournies par le capteur (`sensor.water_quality`)
 

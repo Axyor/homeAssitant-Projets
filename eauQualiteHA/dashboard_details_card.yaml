@@ -1,13 +1,161 @@
-type: markdown
-content: >-
-  ### 🔬 Résultats détaillés
+# Sous-vue Lovelace (vue "sections") — Analyses complètes de l'eau classées par thème
+# Prérequis : Home Assistant 2026.5+ et Mushroom Cards v5+
+# Note : adaptez back_path ("/securite-alimentaire/synthese") à la vue parente de votre dashboard.
 
+title: Analyses de l'eau
+path: qualite-eau
+subview: true
+back_path: /securite-alimentaire/synthese
+type: sections
+max_columns: 2
+header:
+  layout: center
+  badges_position: bottom
+  card:
+    type: markdown
+    text_only: true
+    content: "# <center>Analyses complètes de l'eau</center>"
+badges:
+  - type: custom:mushroom-template-badge
+    entity: sensor.water_quality
+    label: Statut
+    icon: >-
+      {% if is_state('sensor.water_quality', 'Compliant') %}mdi:water-check{% else %}mdi:water-alert{% endif %}
+    color: >-
+      {% if is_state('sensor.water_quality', 'Compliant') %}green{% else %}red{% endif %}
+    content: >-
+      {% set com = state_attr('sensor.water_quality', 'commune_name') | default('', true) | title %}
+      {{ 'Conforme' if is_state('sensor.water_quality', 'Compliant') else 'Alerte' }}{{ ' · ' ~ com if com else '' }}
+    tap_action:
+      action: more-info
 
-  | Paramètre | Valeur | Référence |
+  - type: custom:mushroom-template-badge
+    entity: sensor.water_quality
+    label: Prélèvement
+    icon: mdi:calendar-clock
+    color: >-
+      {% set d = state_attr('sensor.water_quality', 'sampling_date') %}
+      {% set days = ((now().timestamp() - as_timestamp(d)) / 86400) | int if d else -1 %}
+      {% if days < 0 %}grey{% elif days > 60 %}orange{% else %}blue{% endif %}
+    content: >-
+      {% set d = state_attr('sensor.water_quality', 'sampling_date') %}
+      {% if d %}{% set days = ((now().timestamp() - as_timestamp(d)) / 86400) | int %}{{ as_timestamp(d) | timestamp_custom('%d/%m/%Y', true) }} ({{ days }} j){% else %}Inconnu{% endif %}
+    tap_action:
+      action: more-info
 
-  | :--- | ---: | ---: |{% for param in state_attr('sensor.water_quality',
-  'parameters') %}
+  - type: custom:mushroom-template-badge
+    entity: sensor.water_quality
+    label: Analyses
+    icon: mdi:microscope
+    color: blue
+    content: >-
+      {{ (state_attr('sensor.water_quality', 'parameters') | default([], true)) | length }} mesures
+    tap_action:
+      action: more-info
 
-  | {{ param.name }} | **{{ param.value }}** {% if param.unit and param.unit !=
-  'SANS OBJET' %}{{ param.unit }}{% endif %} | {{ param.reference if
-  param.reference and param.reference != 'N/A' else '-' }} |{% endfor %}
+  - type: custom:mushroom-template-badge
+    entity: sensor.water_quality
+    label: Réseau
+    icon: mdi:water-pump
+    color: grey
+    content: >-
+      {{ state_attr('sensor.water_quality', 'network') | default('Inconnu', true) | title }}
+    tap_action:
+      action: more-info
+
+sections:
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
+        heading: Bactériologie & Microbiologie
+        heading_style: title
+        icon: mdi:bacteria-outline
+
+      - type: markdown
+        grid_options:
+          columns: full
+          rows: auto
+        content: |-
+          {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
+          {% set ns = namespace(items=[]) %}
+          {% for p in params %}{% set n = p.name | lower %}{% if 'bact' in n or 'coliforme' in n or 'entérocoque' in n or 'enterocoque' in n or 'escherichia' in n or 'clostridium' in n or 'spore' in n %}{% set ns.items = ns.items + [p] %}{% endif %}{% endfor %}
+          *Note : la valeur `<1` indique un résultat sous le seuil de détection (conforme à `<=0`).*
+
+          {% if ns.items | length > 0 %}
+          | Paramètre | Mesure | Référence |
+          | :--- | ---: | ---: |
+          {% for p in ns.items %}| {{ p.name }} | **{{ p.value }}**{% if p.unit and p.unit != 'SANS OBJET' %} {{ p.unit }}{% endif %} | {{ p.reference if p.reference and p.reference != 'N/A' else '—' }} |
+          {% endfor %}
+          {% else %}
+          *Aucune mesure bactériologique disponible.*
+          {% endif %}
+
+      - type: heading
+        heading: Désinfection & Organoleptique
+        heading_style: title
+        icon: mdi:eye-check-outline
+
+      - type: markdown
+        grid_options:
+          columns: full
+          rows: auto
+        content: |-
+          {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
+          {% set ns = namespace(items=[]) %}
+          {% for p in params %}{% set n = p.name | lower %}{% if 'chlore' in n or 'aspect' in n or 'couleur' in n or 'coloration' in n or 'odeur' in n or 'saveur' in n or 'turbidit' in n or 'température' in n or 'temperature' in n %}{% set ns.items = ns.items + [p] %}{% endif %}{% endfor %}
+          {% if ns.items | length > 0 %}
+          | Paramètre | Mesure | Référence |
+          | :--- | ---: | ---: |
+          {% for p in ns.items %}| {{ p.name }} | **{{ p.value }}**{% if p.unit and p.unit != 'SANS OBJET' %} {{ p.unit }}{% endif %} | {{ p.reference if p.reference and p.reference != 'N/A' else '—' }} |
+          {% endfor %}
+          {% else %}
+          *Aucune mesure organoleptique disponible.*
+          {% endif %}
+
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
+        heading: Minéraux, Calcaire & Équilibre
+        heading_style: title
+        icon: mdi:water-opacity
+
+      - type: markdown
+        grid_options:
+          columns: full
+          rows: auto
+        content: |-
+          {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
+          {% set ns = namespace(items=[]) %}
+          {% for p in params %}{% set n = p.name | lower %}{% if n == 'ph' or 'titre' in n or 'conductivit' in n or 'carbonate' in n or 'chlorure' in n or 'sulfate' in n or 'calcium' in n or 'magnésium' in n or 'sodium' in n or 'potassium' in n %}{% set ns.items = ns.items + [p] %}{% endif %}{% endfor %}
+          {% if ns.items | length > 0 %}
+          | Paramètre | Mesure | Référence |
+          | :--- | ---: | ---: |
+          {% for p in ns.items %}| {{ p.name }} | **{{ p.value }}**{% if p.unit and p.unit != 'SANS OBJET' %} {{ p.unit }}{% endif %} | {{ p.reference if p.reference and p.reference != 'N/A' else '—' }} |
+          {% endfor %}
+          {% else %}
+          *Aucune mesure minérale disponible.*
+          {% endif %}
+
+      - type: heading
+        heading: Nitrates, Azote & Autres paramètres
+        heading_style: title
+        icon: mdi:flask-outline
+
+      - type: markdown
+        grid_options:
+          columns: full
+          rows: auto
+        content: |-
+          {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
+          {% set ns = namespace(items=[]) %}
+          {% for p in params %}{% set n = p.name | lower %}{% if not ('bact' in n or 'coliforme' in n or 'entérocoque' in n or 'enterocoque' in n or 'escherichia' in n or 'clostridium' in n or 'spore' in n or 'chlore' in n or 'aspect' in n or 'couleur' in n or 'coloration' in n or 'odeur' in n or 'saveur' in n or 'turbidit' in n or 'température' in n or 'temperature' in n or n == 'ph' or 'titre' in n or 'conductivit' in n or 'carbonate' in n or 'chlorure' in n or 'sulfate' in n or 'calcium' in n or 'magnésium' in n or 'sodium' in n or 'potassium' in n) %}{% set ns.items = ns.items + [p] %}{% endif %}{% endfor %}
+          {% if ns.items | length > 0 %}
+          | Paramètre | Mesure | Référence |
+          | :--- | ---: | ---: |
+          {% for p in ns.items %}| {{ p.name }} | **{{ p.value }}**{% if p.unit and p.unit != 'SANS OBJET' %} {{ p.unit }}{% endif %} | {{ p.reference if p.reference and p.reference != 'N/A' else '—' }} |
+          {% endfor %}
+          {% else %}
+          *Aucun autre paramètre disponible.*
+          {% endif %}

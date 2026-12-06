@@ -1,56 +1,178 @@
-type: vertical-stack
+# Section Lovelace (vue "sections") — Qualité de l'eau potable
+# Prérequis : Home Assistant 2026.5+ (cartes heading / shortcut) et Mushroom Cards v5+
+# Note : adaptez navigation_path ("/securite-alimentaire/qualite-eau") à l'URL de votre dashboard
+#        si vous utilisez la sous-vue fournie dans dashboard_details_card.yaml.
+
+type: grid
+column_span: 1
 cards:
+  - type: heading
+    heading: Eau potable
+    heading_style: title
+    icon: mdi:water-check
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
+    badges:
+      - type: button
+        icon: mdi:microscope
+        tap_action:
+          action: navigate
+          navigation_path: /securite-alimentaire/qualite-eau
+      - type: button
+        icon: mdi:open-in-new
+        tap_action:
+          action: url
+          url_path: https://sante.gouv.fr/sante-et-environnement/eaux/eau
+
   - type: custom:mushroom-template-card
     entity: sensor.water_quality
+    grid_options:
+      columns: full
     primary: >-
-      Qualité de l'eau : {{ state_attr('sensor.water_quality', 'commune_name')
-      }}
-    secondary: "{{ state_attr('sensor.water_quality', 'conclusion') }}"
+      {{ state_attr('sensor.water_quality', 'commune_name') | default('Commune', true) | title }}
+      — {{ 'Eau conforme' if is_state('sensor.water_quality', 'Compliant') else 'Vigilance requise' }}
+    secondary: |-
+      {{ state_attr('sensor.water_quality', 'conclusion') | default('Aucune donnée disponible', true) }}
+      Réseau : {{ state_attr('sensor.water_quality', 'network') | default('Inconnu', true) | title }}
     multiline_secondary: true
-    icon: |-
-      {% if is_state('sensor.water_quality', 'Compliant') %}
-        mdi:water-check
-      {% else %}
-        mdi:water-alert
-      {% endif %}
-    icon_color: |-
-      {% if is_state('sensor.water_quality', 'Compliant') %}
-        green
-      {% else %}
-        red
-      {% endif %}
+    icon: >-
+      {% if is_state('sensor.water_quality', 'Compliant') %}mdi:water-check{% else %}mdi:water-alert{% endif %}
+    color: >-
+      {% if is_state('sensor.water_quality', 'Compliant') %}green{% else %}red{% endif %}
     tap_action:
-      action: more-info
-  - type: markdown
-    content: >-
-      {% set date_str = state_attr('sensor.water_quality', 'sampling_date') %}
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
-      **📅 Prélèvement :** {{ as_timestamp(date_str) |
-      timestamp_custom('%d/%m/%Y', true) if date_str else 'Inconnu' }}
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:bacteria-outline
+    primary: Bactériologie
+    secondary: >-
+      {% set m = {'C': 'Conforme', 'N': 'Non conforme', 'D': 'Dérogation', 'S': 'Sans objet'} %}
+      {{ m.get(state_attr('sensor.water_quality', 'bact_compliance'), 'Inconnu') }}
+    color: >-
+      {% set v = state_attr('sensor.water_quality', 'bact_compliance') %}
+      {% if v == 'C' %}green{% elif v == 'N' %}red{% elif v == 'D' %}orange{% else %}grey{% endif %}
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:flask-outline
+    primary: Physico-chimie
+    secondary: >-
+      {% set m = {'C': 'Conforme', 'N': 'Non conforme', 'D': 'Dérogation', 'S': 'Sans objet'} %}
+      {{ m.get(state_attr('sensor.water_quality', 'pc_compliance'), 'Inconnu') }}
+    color: >-
+      {% set v = state_attr('sensor.water_quality', 'pc_compliance') %}
+      {% if v == 'C' %}green{% elif v == 'N' %}red{% elif v == 'D' %}orange{% else %}grey{% endif %}
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
-      **💧 Réseau :** {{ state_attr('sensor.water_quality', 'network') |
-      default('Inconnu', true) }}
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:baby-bottle-outline
+    primary: Nitrates (NO₃)
+    secondary: >-
+      {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
+      {% set no3 = params | selectattr('name', 'search', '(?i)^nitrates \\(en no3\\)') | list %}
+      {% if no3 | length > 0 %}
+        {% set v = no3[0].value | replace(',', '.') | replace('<', '') | trim | float(-1) %}
+        {{ ('%.1f mg/L · ≤50' | format(v) | replace('.', ',')) if v >= 0 else (no3[0].value ~ ' ' ~ no3[0].unit) }}
+      {% else %}
+        {{ state_attr('sensor.water_quality', 'nitrates') | default('Inconnu', true) }}
+      {% endif %}
+    color: >-
+      {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
+      {% set no3 = params | selectattr('name', 'search', '(?i)^nitrates \\(en no3\\)') | list %}
+      {% set v = (no3[0].value | replace(',', '.') | replace('<', '') | trim | float(-1)) if no3 | length > 0 else -1 %}
+      {% if v < 0 %}grey{% elif v > 50 %}red{% elif v > 25 %}orange{% else %}green{% endif %}
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:water-opacity
+    primary: Calcaire
+    secondary: >-
+      {% set raw = state_attr('sensor.water_quality', 'hardness') | default('', true) %}
+      {% set h = raw | replace('°f', '') | replace(',', '.') | trim | float(-1) %}
+      {% if h < 0 %}{{ raw | default('Inconnu', true) }}
+      {% elif h < 15 %}{{ '%.1f °f · Douce' | format(h) | replace('.', ',') }}
+      {% elif h < 25 %}{{ '%.1f °f · Moy.' | format(h) | replace('.', ',') }}
+      {% elif h < 35 %}{{ '%.1f °f · Dure' | format(h) | replace('.', ',') }}
+      {% else %}{{ '%.1f °f · Très dure' | format(h) | replace('.', ',') }}{% endif %}
+    color: >-
+      {% set h = state_attr('sensor.water_quality', 'hardness') | default('', true) | replace('°f', '') | replace(',', '.') | trim | float(-1) %}
+      {% if h < 0 %}grey{% elif h < 15 %}blue{% elif h < 25 %}green{% elif h < 35 %}orange{% else %}red{% endif %}
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
-      ---
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:scale-balance
+    primary: pH
+    secondary: >-
+      {% set raw = state_attr('sensor.water_quality', 'ph') | default('Inconnu', true) | replace('unité pH', '') | trim %}
+      {% set p = raw | replace(',', '.') | float(-1) %}
+      {% if p < 0 %}{{ raw }}{% elif p < 6.5 %}{{ raw }} · Acide{% elif p > 8.5 %}{{ raw }} · Basique{% else %}{{ raw }} · Neutre{% endif %}
+    color: >-
+      {% set p = state_attr('sensor.water_quality', 'ph') | default('', true) | replace('unité pH', '') | replace(',', '.') | trim | float(-1) %}
+      {% if p < 0 %}grey{% elif p < 6.5 or p > 9 %}orange{% else %}green{% endif %}
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:calendar-clock
+    primary: Prélèvement
+    secondary: >-
+      {% set d = state_attr('sensor.water_quality', 'sampling_date') %}
+      {% if d %}{% set days = ((now().timestamp() - as_timestamp(d)) / 86400) | int %}{{ as_timestamp(d) | timestamp_custom('%d/%m/%y', true) }} · {{ days }} j{% else %}Inconnu{% endif %}
+    color: >-
+      {% set d = state_attr('sensor.water_quality', 'sampling_date') %}
+      {% set days = ((now().timestamp() - as_timestamp(d)) / 86400) | int if d else -1 %}
+      {% if days < 0 %}grey{% elif days > 60 %}orange{% else %}blue{% endif %}
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
-      | Paramètre | Résultat |
+  - type: custom:mushroom-template-card
+    entity: sensor.water_quality
+    grid_options:
+      columns: 6
+    icon: mdi:microscope
+    color: blue
+    primary: Analyses eau
+    secondary: >-
+      {{ (state_attr('sensor.water_quality', 'parameters') | default([], true)) | length }} paramètres
+    tap_action:
+      action: navigate
+      navigation_path: /securite-alimentaire/qualite-eau
 
-      | :--- | :--- |
-
-      | 🦠 **Bactériologie** | {{ state_attr('sensor.water_quality',
-      'bact_compliance') | default('?', true) }} |
-
-      | 🧪 **Physico-chimie** | {{ state_attr('sensor.water_quality',
-      'pc_compliance') | default('?', true) }} |
-
-      | 🪨 **Calcaire** | {{ state_attr('sensor.water_quality', 'hardness') |
-      default('?', true) }} |
-
-      | 🍼 **Nitrates** | {{ state_attr('sensor.water_quality', 'nitrates') |
-      default('?', true) }} |
-
-      | ⚖️ **pH** | {{ state_attr('sensor.water_quality', 'ph') | default('?',
-      true) }} |
+  - type: shortcut
+    grid_options:
+      columns: 6
+    icon: mdi:open-in-new
+    label: Portail Eau ARS
+    tap_action:
+      action: url
+      url_path: https://sante.gouv.fr/sante-et-environnement/eaux/eau
