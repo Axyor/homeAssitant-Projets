@@ -5,23 +5,26 @@ chronodrive
 
 [surveillance]
 # Produits critiques (non filtrés par distributeur)
-guigoz
 compote
-céréales bébé
+lait infantile
 
 [produits]
 # Fromages (E.coli, Listeria)
 fromage
 envia
 crème fraiche
+fromage blanc
 
 # Poissons (Listeria)
 saumon
 saumon fumé
+poisson
+truite fumée
 
 # Viandes & charcuterie (Salmonella, Listeria)
 steak haché
 lardons
+mortadelle
 volaille
 poulet
 jambon

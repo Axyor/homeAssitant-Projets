@@ -128,7 +128,10 @@ def get_config(filepath):
 def _search_clause(keyword):
     return (
         f"(search(libelle, \"{keyword}\") OR "
+        f"search(modeles_ou_references, \"{keyword}\") OR "
+        f"search(informations_complementaires, \"{keyword}\") OR "
         f"search(sous_categorie_produit, \"{keyword}\") OR "
+        f"search(categorie_produit, \"{keyword}\") OR "
         f"search(marque_produit, \"{keyword}\") OR "
         f"search(distributeurs, \"{keyword}\"))"
     )
