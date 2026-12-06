@@ -3,15 +3,21 @@ lidl
 auchan
 chronodrive
 
+[zones]
+# Zones géographiques locales (les rappels "France entière" sont toujours inclus)
+nord
+59
+hauts-de-france
+
 [surveillance]
-# Produits critiques (non filtrés par distributeur)
+# Produits critiques & marques propres (non filtrés par distributeur)
 compote
 lait infantile
+envia
 
 [produits]
 # Fromages (E.coli, Listeria)
 fromage
-envia
 crème fraiche
 fromage blanc
 

@@ -1,6 +1,7 @@
 command_line:
   - sensor:
       name: Rappel Conso Ciblé
+      unique_id: rappel_conso_cible_id_v1
       command: "python3 /config/rappelConsoHA/rappel_script.py /config/rappelConsoHA/mots_cles.txt"
       value_template: "{{ value_json.count }}"
       json_attributes:
@@ -8,6 +9,12 @@ command_line:
         - nouveaux
         - new_count
         - keywords_used
+        - distributeurs_used
+        - surveillance_used
+        - zones_used
+        - stale
+        - stale_since
+        - truncated
         - last_update
         - error
       scan_interval: 14400
@@ -16,9 +23,9 @@ command_line:
 template:
   - sensor:
       - name: "Rappel Conso Nouveaux"
-        state: "{{ state_attr('sensor.rappel_conso_cible', 'new_count') | default(0) }}"
+        state: "{{ state_attr('sensor.rappel_conso_cible', 'new_count') | default(0, true) }}"
         icon: >-
-          {% if states('sensor.rappel_conso_nouveaux') | int > 0 %}
+          {% if states('sensor.rappel_conso_nouveaux') | int(0) > 0 %}
             mdi:alert-decagram
           {% else %}
             mdi:shield-check
