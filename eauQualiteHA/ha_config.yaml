@@ -5,9 +5,9 @@ command_line:
   - sensor:
       name: "Water Quality"
       # Remplacez /config/eau_qualite/eau_qualite_script.py par le chemin exact si votre configuration diffère
-      # Remplacez 59328 par le code INSEE de votre commune
+      # Remplacez 59328 par le code INSEE de votre commune (optionnel: ajouter --reseau XXXXX si plusieurs UDI)
       command: "python3 /config/eauQualiteHA/eau_qualite_script.py --commune 59328"
-      scan_interval: 2592000  # Mise à jour une fois par mois
+      scan_interval: 86400  # Vérification quotidienne (très léger grâce au cache interne)
       command_timeout: 30
       value_template: >
         {% if value_json.compliant %}

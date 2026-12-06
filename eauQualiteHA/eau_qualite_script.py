@@ -22,34 +22,39 @@ def setup_logging():
         handlers=[file_handler, stream_handler]
     )
 
-def fetch_water_quality(commune_code):
-    logging.info(f"Starting water quality fetch for commune {commune_code}")
+def fetch_water_quality(commune_code, reseau_code=None):
+    target_desc = f"commune {commune_code}" + (f" (réseau {reseau_code})" if reseau_code else "")
+    logging.info(f"Starting water quality fetch for {target_desc}")
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    cache_file = os.path.join(script_dir, f"eau_qualite_{commune_code}_cache.json")
+    cache_suffix = f"{commune_code}_{reseau_code}" if reseau_code else str(commune_code)
+    cache_file = os.path.join(script_dir, f"eau_qualite_{cache_suffix}_cache.json")
     cached_data = None
 
     try:
         if os.path.exists(cache_file):
             with open(cache_file, "r", encoding="utf-8") as f:
                 cached_data = json.load(f)
-                logging.info(f"Loaded cache for commune {commune_code}")
+                logging.info(f"Loaded cache for {target_desc}")
     except Exception as e:
         logging.warning(f"Failed to read cache: {e}")
 
     last_error = None
     for attempt in range(3):
         try:
-            params_latest = urllib.parse.urlencode({
+            query_latest = {
                 "code_commune": commune_code,
                 "size": 1,
-                "sort": "desc",
-                "order_by": "date_prelevement"
-            })
+                "sort": "desc"
+            }
+            if reseau_code:
+                query_latest["code_reseau"] = reseau_code
+
+            params_latest = urllib.parse.urlencode(query_latest)
             url_latest = f"{BASE_URL}?{params_latest}"
             req_latest = urllib.request.Request(
                 url_latest,
-                headers={"User-Agent": "HomeAssistant-EauQualite-Integration/1.1"}
+                headers={"User-Agent": "HomeAssistant-EauQualite-Integration/1.2"}
             )
 
             logging.info(f"Fetching latest sample ID (attempt {attempt + 1}/3)...")
@@ -93,15 +98,19 @@ def fetch_water_quality(commune_code):
                     logging.info(f"Data for sample ID {latest_code} is already cached. Skipping second API call.")
                     return cached_data
 
-            params_all = urllib.parse.urlencode({
+            query_all = {
                 "code_commune": commune_code,
                 "code_prelevement": latest_code,
-                "size": 100
-            })
+                "size": 500
+            }
+            if reseau_code:
+                query_all["code_reseau"] = reseau_code
+
+            params_all = urllib.parse.urlencode(query_all)
             url_all = f"{BASE_URL}?{params_all}"
             req_all = urllib.request.Request(
                 url_all,
-                headers={"User-Agent": "HomeAssistant-EauQualite-Integration/1.1"}
+                headers={"User-Agent": "HomeAssistant-EauQualite-Integration/1.2"}
             )
 
             logging.info(f"Fetching all parameters for sample ID {latest_code}...")
@@ -255,8 +264,9 @@ def fetch_water_quality(commune_code):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Retrieves drinking water quality via Hub'Eau.")
     parser.add_argument("--commune", required=True, help="INSEE code of the municipality (e.g., 59328)")
+    parser.add_argument("--reseau", required=False, default=None, help="Optional SISE-Eaux network code (e.g., 059004195)")
     args = parser.parse_args()
 
     setup_logging()
-    result = fetch_water_quality(args.commune)
+    result = fetch_water_quality(args.commune, args.reseau)
     print(json.dumps(result, ensure_ascii=False, indent=2))

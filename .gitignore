@@ -1,0 +1,6 @@
+# Fichiers générés à l'exécution (logs, caches, bytecode Python)
+*.log
+*.log.*
+*_cache.json
+__pycache__/
+*.py[cod]

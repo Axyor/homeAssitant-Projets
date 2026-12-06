@@ -25,7 +25,7 @@ Pour intégrer les données collectées par le script, vous devez déclarer un c
 
 - Ouvrez votre fichier `configuration.yaml` (ou le fichier dédié si vous avez scindé votre configuration).
 - Copiez et collez **exactement** le contenu du fichier fourni `ha_config.yaml` à l'intérieur de `configuration.yaml`.
-- **⚠️ Important :** Dans le code que vous venez de coller, repérez la ligne `command: "python3 ..."` et remplacez le code INSEE (ici `59328`) par celui de votre propre commune. _Attention : le code INSEE n'est pas votre code postal._ [Trouvez votre code INSEE ici](https://www.insee.fr/fr/information/2028040).
+- **⚠️ Important :** Dans le code que vous venez de coller, repérez la ligne `command: "python3 ..."` et remplacez le code INSEE (ici `59328`) par celui de votre propre commune. Vous pouvez également préciser `--reseau <code_reseau>` si votre commune est desservie par plusieurs réseaux UDI distincts. _Attention : le code INSEE n'est pas votre code postal._ [Trouvez votre code INSEE ici](https://www.insee.fr/fr/information/2028040).
 
 ### 3. Redémarrage
 
