@@ -30,16 +30,25 @@ cards:
     grid_options:
       columns: full
     primary: >-
-      {{ state_attr('sensor.water_quality', 'commune_name') | default('Commune', true) | title }}
-      — {{ 'Eau conforme' if is_state('sensor.water_quality', 'Compliant') else 'Vigilance requise' }}
+      {% set com = state_attr('sensor.water_quality', 'commune_name') | default('Commune', true) | title %}
+      {% if is_state('sensor.water_quality', 'Compliant') %}{{ com }} — Eau conforme
+      {% elif is_state('sensor.water_quality', 'Error') %}{{ com }} — Erreur API Hub'Eau
+      {% else %}{{ com }} — Vigilance requise{% endif %}
     secondary: |-
-      {{ state_attr('sensor.water_quality', 'conclusion') | default('Aucune donnée disponible', true) }}
-      Réseau : {{ state_attr('sensor.water_quality', 'network') | default('Inconnu', true) | title }}
+      {% set is_stale = state_attr('sensor.water_quality', 'stale') == true %}
+      {% set err = state_attr('sensor.water_quality', 'error') %}
+      {% set ss = state_attr('sensor.water_quality', 'stale_since') %}
+      {% if err and not is_stale %}Erreur API : {{ err }}{% else %}{{ state_attr('sensor.water_quality', 'conclusion') | default('Aucune donnée disponible', true) }}{% endif %}
+      Réseau : {{ state_attr('sensor.water_quality', 'network') | default('Inconnu', true) | title }}{% if is_stale %} · Mode hors-ligne (cache{% if ss %} depuis le {{ as_timestamp(ss, 0) | timestamp_custom('%d/%m %H:%M') }}{% endif %}){% endif %}
     multiline_secondary: true
     icon: >-
-      {% if is_state('sensor.water_quality', 'Compliant') %}mdi:water-check{% else %}mdi:water-alert{% endif %}
+      {% if is_state('sensor.water_quality', 'Compliant') %}mdi:water-check
+      {% elif is_state('sensor.water_quality', 'Error') %}mdi:cloud-alert-outline
+      {% else %}mdi:water-alert{% endif %}
     color: >-
-      {% if is_state('sensor.water_quality', 'Compliant') %}green{% else %}red{% endif %}
+      {% if is_state('sensor.water_quality', 'Compliant') %}green
+      {% elif is_state('sensor.water_quality', 'Error') %}orange
+      {% else %}red{% endif %}
     tap_action:
       action: navigate
       navigation_path: /securite-alimentaire/qualite-eau
@@ -83,18 +92,19 @@ cards:
     icon: mdi:baby-bottle-outline
     primary: Nitrates (NO₃)
     secondary: >-
-      {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
-      {% set no3 = params | selectattr('name', 'search', '(?i)^nitrates \\(en no3\\)') | list %}
-      {% if no3 | length > 0 %}
-        {% set v = no3[0].value | replace(',', '.') | replace('<', '') | trim | float(-1) %}
-        {{ ('%.1f mg/L · ≤50' | format(v) | replace('.', ',')) if v >= 0 else (no3[0].value ~ ' ' ~ no3[0].unit) }}
+      {% set nv = state_attr('sensor.water_quality', 'nitrates_value') %}
+      {% set raw = state_attr('sensor.water_quality', 'nitrates') | default('', true) %}
+      {% if nv is number %}
+        {{ '%.1f mg/L · ≤50' | format(nv) | replace('.', ',') }}
+      {% elif raw and raw != 'N/A' %}
+        {{ raw }} · ≤50
       {% else %}
-        {{ state_attr('sensor.water_quality', 'nitrates') | default('Inconnu', true) }}
+        Inconnu
       {% endif %}
     color: >-
-      {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
-      {% set no3 = params | selectattr('name', 'search', '(?i)^nitrates \\(en no3\\)') | list %}
-      {% set v = (no3[0].value | replace(',', '.') | replace('<', '') | trim | float(-1)) if no3 | length > 0 else -1 %}
+      {% set nv = state_attr('sensor.water_quality', 'nitrates_value') %}
+      {% set raw = state_attr('sensor.water_quality', 'nitrates') | default('', true) %}
+      {% set v = nv if nv is number else (raw | replace('mg/L', '') | replace(',', '.') | replace('<', '') | trim | float(-1)) %}
       {% if v < 0 %}grey{% elif v > 50 %}red{% elif v > 25 %}orange{% else %}green{% endif %}
     tap_action:
       action: navigate
@@ -107,15 +117,18 @@ cards:
     icon: mdi:water-opacity
     primary: Calcaire
     secondary: >-
+      {% set hv = state_attr('sensor.water_quality', 'hardness_value') %}
       {% set raw = state_attr('sensor.water_quality', 'hardness') | default('', true) %}
-      {% set h = raw | replace('°f', '') | replace(',', '.') | trim | float(-1) %}
-      {% if h < 0 %}{{ raw | default('Inconnu', true) }}
+      {% set h = hv if hv is number else (raw | replace('°f', '') | replace(',', '.') | trim | float(-1)) %}
+      {% if h < 0 %}{{ raw if raw and raw != 'N/A' else 'Inconnu' }}
       {% elif h < 15 %}{{ '%.1f °f · Douce' | format(h) | replace('.', ',') }}
       {% elif h < 25 %}{{ '%.1f °f · Moy.' | format(h) | replace('.', ',') }}
       {% elif h < 35 %}{{ '%.1f °f · Dure' | format(h) | replace('.', ',') }}
       {% else %}{{ '%.1f °f · Très dure' | format(h) | replace('.', ',') }}{% endif %}
     color: >-
-      {% set h = state_attr('sensor.water_quality', 'hardness') | default('', true) | replace('°f', '') | replace(',', '.') | trim | float(-1) %}
+      {% set hv = state_attr('sensor.water_quality', 'hardness_value') %}
+      {% set raw = state_attr('sensor.water_quality', 'hardness') | default('', true) %}
+      {% set h = hv if hv is number else (raw | replace('°f', '') | replace(',', '.') | trim | float(-1)) %}
       {% if h < 0 %}grey{% elif h < 15 %}blue{% elif h < 25 %}green{% elif h < 35 %}orange{% else %}red{% endif %}
     tap_action:
       action: navigate
@@ -128,11 +141,15 @@ cards:
     icon: mdi:scale-balance
     primary: pH
     secondary: >-
-      {% set raw = state_attr('sensor.water_quality', 'ph') | default('Inconnu', true) | replace('unité pH', '') | trim %}
-      {% set p = raw | replace(',', '.') | float(-1) %}
-      {% if p < 0 %}{{ raw }}{% elif p < 6.5 %}{{ raw }} · Acide{% elif p > 8.5 %}{{ raw }} · Basique{% else %}{{ raw }} · Neutre{% endif %}
+      {% set pv = state_attr('sensor.water_quality', 'ph_value') %}
+      {% set raw = state_attr('sensor.water_quality', 'ph') | default('', true) | replace('unité pH', '') | trim %}
+      {% set p = pv if pv is number else (raw | replace(',', '.') | float(-1)) %}
+      {% set fmt = ('%.1f' | format(p) | replace('.', ',')) if p >= 0 else (raw if raw and raw != 'N/A' else 'Inconnu') %}
+      {% if p < 0 %}{{ fmt }}{% elif p < 6.5 %}{{ fmt }} · Acide{% elif p > 9 %}{{ fmt }} · Basique{% elif p > 8.5 %}{{ fmt }} · Lég. basique{% else %}{{ fmt }} · Neutre{% endif %}
     color: >-
-      {% set p = state_attr('sensor.water_quality', 'ph') | default('', true) | replace('unité pH', '') | replace(',', '.') | trim | float(-1) %}
+      {% set pv = state_attr('sensor.water_quality', 'ph_value') %}
+      {% set raw = state_attr('sensor.water_quality', 'ph') | default('', true) | replace('unité pH', '') | trim %}
+      {% set p = pv if pv is number else (raw | replace(',', '.') | float(-1)) %}
       {% if p < 0 %}grey{% elif p < 6.5 or p > 9 %}orange{% else %}green{% endif %}
     tap_action:
       action: navigate
@@ -163,7 +180,9 @@ cards:
     color: blue
     primary: Analyses eau
     secondary: >-
-      {{ (state_attr('sensor.water_quality', 'parameters') | default([], true)) | length }} paramètres
+      {% set shown = (state_attr('sensor.water_quality', 'parameters') | default([], true)) | length %}
+      {% set total = state_attr('sensor.water_quality', 'total_parameters') | default(shown, true) | int(shown) %}
+      {% if state_attr('sensor.water_quality', 'truncated') == true %}{{ shown }}/{{ total }} paramètres{% else %}{{ total }} paramètres{% endif %}
     tap_action:
       action: navigate
       navigation_path: /securite-alimentaire/qualite-eau

@@ -4,13 +4,17 @@
 command_line:
   - sensor:
       name: "Water Quality"
-      # Remplacez /config/eau_qualite/eau_qualite_script.py par le chemin exact si votre configuration diffère
-      # Remplacez 59328 par le code INSEE de votre commune (optionnel: ajouter --reseau XXXXX si plusieurs UDI)
+      unique_id: water_quality_v1
+      # Remplacez /config/eauQualiteHA/eau_qualite_script.py par le chemin exact si votre configuration diffère
+      # Remplacez 59328 par le code INSEE de votre commune (optionnel : ajouter --reseau XXXXX si plusieurs UDI ;
+      # utilisez --list-reseaux pour découvrir les codes réseau de votre commune)
       command: "python3 /config/eauQualiteHA/eau_qualite_script.py --commune 59328"
       scan_interval: 86400  # Vérification quotidienne (très léger grâce au cache interne)
       command_timeout: 30
       value_template: >
-        {% if value_json.compliant %}
+        {% if value_json.error is defined and value_json.error and not (value_json.stale | default(false)) %}
+          Error
+        {% elif value_json.compliant %}
           Compliant
         {% else %}
           Non Compliant
@@ -21,11 +25,27 @@ command_line:
         - commune_name
         - conclusion
         - network
+        - network_code
+        - network_name
         - bact_compliance
         - pc_compliance
+        - bact_ref_compliance
+        - pc_ref_compliance
+        - reference_compliant
         - hardness
+        - hardness_value
+        - hardness_date
         - nitrates
+        - nitrates_value
+        - nitrates_date
         - ph
+        - ph_value
+        - ph_date
         - parameters
+        - total_parameters
+        - truncated
+        - stale
+        - stale_since
         - last_update
+        - last_check
         - error

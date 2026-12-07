@@ -5,71 +5,87 @@ Ce projet permet d'afficher la qualité de l'eau potable de votre commune direct
 ## Prérequis
 
 - Un accès aux dossiers de configuration de votre Home Assistant (ex: via le module complémentaire File editor ou SSH).
-- Avoir Python 3 installé sur l'environnement d'exécution (c'est le cas par défaut sur Home Assistant OS).
-- Connaître le code INSEE de votre commune (qui est différent du code postal). [Recherchez votre code INSEE ici](https://www.insee.fr/fr/information/2028040).
+- Python 3 installé sur l'environnement d'exécution (inclus par défaut sur Home Assistant OS, aucune dépendance externe).
+- Connaître le code INSEE de votre commune (différent du code postal). [Recherchez votre code INSEE ici](https://www.insee.fr/fr/information/2028040).
 
 ## Installation
 
 ### 1. Mise en place du script Python
 
-Home Assistant utilise par défaut un environnement Python capable d'exécuter des scripts simples.
+- Allez dans le dossier racine de votre configuration Home Assistant (souvent `/config` ou `/homeassistant`).
+- Créez un dossier dédié nommé `eauQualiteHA`.
+- Placez-y le fichier `eau_qualite_script.py`. Le chemin complet est donc : `/config/eauQualiteHA/eau_qualite_script.py`.
+- Le script génère automatiquement un fichier cache local (ex: `eau_qualite_59328_cache.json`) ainsi qu'un fichier de log rotatif (`eau_qualite.log`) dans ce même dossier afin d'éviter un second appel API lorsque le prélèvement n'a pas changé.
 
-- Allez dans le dossier racine de votre configuration Home Assistant (souvent `/config` ou `\homeassistant`).
-- Créez un dossier dédié nommé `eau_qualite`.
-- Placez-y le fichier `eau_qualite_script.py` tel quel. Le chemin complet devrait donc être : `/config/eau_qualite/eau_qualite_script.py`.
-- Le script générera automatiquement un fichier cache local (ex: `eau_qualite_59328_cache.json`) ainsi qu'un fichier de log (`eau_qualite.log`) dans ce même dossier afin de limiter le nombre de requêtes à l'API en cas de données identiques.
+#### Optionnel : découvrir les réseaux (UDI) de votre commune
+
+Si votre commune est desservie par plusieurs unités de distribution (UDI), listez-les via l'endpoint `communes_udi` :
+
+```bash
+python3 eau_qualite_script.py --commune 59328 --list-reseaux
+```
+
+Options CLI disponibles :
+- `--commune <CODE_INSEE>` : code INSEE de la commune (obligatoire).
+- `--reseau <CODE_UDI>` : filtre sur un réseau SISE-Eaux précis.
+- `--list-reseaux` : liste les réseaux (UDI) de la commune et quitte.
+- `--dry-run` : exécute le script sans écrire le cache sur disque.
+- `--verbose` : affiche les logs `DEBUG` sur `stderr`.
 
 ### 2. Configuration du capteur (Sensor)
 
-Pour intégrer les données collectées par le script, vous devez déclarer un capteur en ligne de commande.
-
-- Ouvrez votre fichier `configuration.yaml` (ou le fichier dédié si vous avez scindé votre configuration).
-- Copiez et collez **exactement** le contenu du fichier fourni `ha_config.yaml` à l'intérieur de `configuration.yaml`.
-- **⚠️ Important :** Dans le code que vous venez de coller, repérez la ligne `command: "python3 ..."` et remplacez le code INSEE (ici `59328`) par celui de votre propre commune. Vous pouvez également préciser `--reseau <code_reseau>` si votre commune est desservie par plusieurs réseaux UDI distincts. _Attention : le code INSEE n'est pas votre code postal._ [Trouvez votre code INSEE ici](https://www.insee.fr/fr/information/2028040).
+- Ouvrez votre fichier `configuration.yaml` (ou le fichier dédié si votre configuration est splittée).
+- Copiez le contenu de `ha_config.yaml`.
+- Remplacez le code INSEE (`59328`) par celui de votre commune (et ajoutez `--reseau <code_reseau>` si nécessaire).
 
 ### 3. Redémarrage
 
-- Vérifiez la syntaxe de votre configuration depuis les Outils de développement de Home Assistant.
-- Redémarrez totalement votre instance Home Assistant pour que le capteur "Water Quality" (`sensor.water_quality`) apparaisse.
+- Vérifiez la syntaxe de votre configuration dans les Outils de développement Home Assistant.
+- Rechargez `command_line` (ou redémarrez Home Assistant) pour faire apparaître `sensor.water_quality`.
 
 ## Cartes Dashboard
 
 Deux templates YAML prêts à l'emploi pour les vues **Sections** (Home Assistant 2026.5+ et [Mushroom Cards v5+](https://github.com/piitaya/lovelace-mushroom)) sont fournis :
 
-- **`dashboard_card.yaml`** : section de synthèse (statut conformité + réseau, grille 2×3 d'indicateurs colorés — bactériologie, physico-chimie, nitrates NO₃, calcaire qualifié, pH, ancienneté du prélèvement — et raccourcis vers les analyses détaillées et le portail ARS).
-- **`dashboard_details_card.yaml`** : sous-vue complète (`subview: true`) classant automatiquement tous les paramètres de `parameters` en 4 thématiques (*Bactériologie*, *Désinfection & Organoleptique*, *Minéraux & Calcaire*, *Nitrates, Azote & Autres*).
+- **`dashboard_card.yaml`** : section de synthèse (statut conformité + indicateur mode hors-ligne/erreur + réseau, grille 2×3 d'indicateurs colorés — bactériologie, physico-chimie, nitrates NO₃, calcaire qualifié, pH, ancienneté du prélèvement — et raccourcis vers les analyses détaillées et le portail ARS).
+- **`dashboard_details_card.yaml`** : sous-vue complète (`subview: true`) classant automatiquement tous les paramètres de `parameters` en 4 thématiques (*Bactériologie*, *Désinfection & Organoleptique*, *Minéraux & Calcaire*, *Nitrates, Azote & Autres*) avec bandeau d'alerte si mode cache ou troncature 16 Ko.
 
 Pensez à adapter `navigation_path` et `back_path` si l'URL de votre dashboard diffère de `/securite-alimentaire/`.
 
 ## Données fournies par le capteur (`sensor.water_quality`)
 
-Le script remonte plusieurs attributs utiles consultables dans Home Assistant :
+État principal : `Compliant`, `Non Compliant` ou `Error` (en cas d'erreur technique sans cache).
 
-- `sampling_date` : Date de la dernière analyse effectuée
-- `conclusion` : Conclusion sanitaire officielle textuelle
-- `network` : Nom du réseau de distribution
-- `bact_compliance` / `pc_compliance` : Indicateurs de conformité Bactériologique (bact) et Physico-Chimique (pc). "C" signifie Conforme.
-- `hardness` : Titre hydrotimétrique (dureté de l'eau, indicateur de calcaire)
-- `nitrates` : Taux de nitrates (important pour les nourrissons)
-- `ph` : Potentiel en hydrogène
-- `parameters` : Liste complète des mesures effectuées (pH, chlore, températures, bactéries, etc.) avec leurs valeurs, unités et seuils de référence. Vous pouvez utiliser une carte de type "markdown" dans Home Assistant pour iterer sur cet attribut et les afficher en tableau.
+Attributs exposés :
+
+- `sampling_date` / `sample_code` : date et identifiant officiel SISE-Eaux du dernier prélèvement.
+- `conclusion` : conclusion sanitaire officielle textuelle.
+- `network` / `network_code` / `network_name` : UGE/distributeur et identifiant/nom du réseau (UDI).
+- `bact_compliance` / `pc_compliance` : conformité aux **limites** de qualité (`C` = Conforme, `N` = Non conforme, `D` = Dérogation, `S` = Sans objet).
+- `bact_ref_compliance` / `pc_ref_compliance` / `reference_compliant` : conformité aux **références** de qualité.
+- `hardness` / `hardness_value` / `hardness_date` : dureté (code SANDRE `7972` / `1345`), valeur flottante (°f) et date de mesure.
+- `nitrates` / `nitrates_value` / `nitrates_date` : nitrates en NO₃ (code SANDRE `1340`), valeur flottante (mg/L) et date de mesure.
+- `ph` / `ph_value` / `ph_date` : pH (code SANDRE `1302`), valeur flottante et date de mesure.
+  - *Prélèvements partiels* : si le dernier prélèvement (ex. contrôle bactériologique de routine) ne mesure pas le calcaire, les nitrates ou le pH, la dernière valeur connue est conservée avec sa date d'origine (`*_date`).
+- `parameters` / `total_parameters` / `truncated` : liste des mesures effectuées. Pour respecter la limite de **16 Ko** du Recorder Home Assistant (notamment lors d'analyses complètes P2/RP de 300+ paramètres avec pesticides/PFAS), un garde-fou compacte le JSON sous 14,5 Ko en conservant en priorité les paramètres essentiels et les substances effectivement quantifiées avant les résultats sous seuil (`<seuil`).
+- `last_update` / `last_check` : date du dernier changement de prélèvement et date de la dernière vérification API réussie.
 
 ## Résilience & comportement hors-ligne
 
-Le script tente jusqu'à **3 fois** d'appeler l'API Hub'Eau (délai de 5 s entre chaque essai) avant de passer en mode dégradé.
+Le script est dimensionné pour rester sous le `command_timeout: 30` de Home Assistant (**3 tentatives**, timeout unitaire **7 s**, pause **2 s**, budget global borné à **25 s**) et utilise la compression HTTP `gzip` ainsi que le filtre `fields` de Hub'Eau.
 
 | Type d'erreur | Comportement |
 |---|---|
-| Timeout, réseau coupé (`URLError`) | Retry |
-| Erreur serveur 5xx | Retry |
-| Erreur client 4xx | Pas de retry (paramètre invalide) |
-| Réponse JSON invalide | Retry |
+| Timeout lecture (`TimeoutError`), réseau coupé (`URLError` / `OSError`) | Retry |
+| Erreur serveur 5xx ou HTTP 429 | Retry |
+| Erreur client 4xx (hors 429) | Pas de retry (paramètre invalide) |
+| Réponse JSON / gzip invalide | Retry |
 
-En cas d'échec total, le capteur retourne les **dernières données valides** issues du cache local, enrichies de deux attributs :
+En cas d'échec total, le capteur retourne les **dernières données valides** issues du cache local (écrit de façon atomique), enrichies de deux attributs :
 
 | Attribut | Type | Description |
 |---|---|---|
 | `stale` | `bool` | `true` si les données proviennent du cache de secours |
-| `stale_since` | `string` (ISO 8601) | Horodatage du premier échec ayant déclenché le mode dégradé |
+| `stale_since` | `string` (ISO 8601) | Horodatage persistant du premier échec ayant déclenché le mode dégradé |
 
-Si aucun cache n'est disponible (première exécution), le capteur retourne une erreur classique avec `stale: false`.
+Si aucun cache n'est disponible (première exécution), le capteur passe en état `Error` avec l'attribut `error` renseigné et `stale: false`.

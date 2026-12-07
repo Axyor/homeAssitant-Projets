@@ -20,12 +20,18 @@ badges:
     entity: sensor.water_quality
     label: Statut
     icon: >-
-      {% if is_state('sensor.water_quality', 'Compliant') %}mdi:water-check{% else %}mdi:water-alert{% endif %}
+      {% if is_state('sensor.water_quality', 'Compliant') %}mdi:water-check
+      {% elif is_state('sensor.water_quality', 'Error') %}mdi:cloud-alert-outline
+      {% else %}mdi:water-alert{% endif %}
     color: >-
-      {% if is_state('sensor.water_quality', 'Compliant') %}green{% else %}red{% endif %}
+      {% if is_state('sensor.water_quality', 'Compliant') %}green
+      {% elif is_state('sensor.water_quality', 'Error') %}orange
+      {% else %}red{% endif %}
     content: >-
       {% set com = state_attr('sensor.water_quality', 'commune_name') | default('', true) | title %}
-      {{ 'Conforme' if is_state('sensor.water_quality', 'Compliant') else 'Alerte' }}{{ ' · ' ~ com if com else '' }}
+      {% set st = 'Conforme' if is_state('sensor.water_quality', 'Compliant') else ('Erreur API' if is_state('sensor.water_quality', 'Error') else 'Alerte') %}
+      {% set offline = ' · Cache' if state_attr('sensor.water_quality', 'stale') == true else '' %}
+      {{ st }}{{ ' · ' ~ com if com else '' }}{{ offline }}
     tap_action:
       action: more-info
 
@@ -49,7 +55,9 @@ badges:
     icon: mdi:microscope
     color: blue
     content: >-
-      {{ (state_attr('sensor.water_quality', 'parameters') | default([], true)) | length }} mesures
+      {% set shown = (state_attr('sensor.water_quality', 'parameters') | default([], true)) | length %}
+      {% set total = state_attr('sensor.water_quality', 'total_parameters') | default(shown, true) | int(shown) %}
+      {% if state_attr('sensor.water_quality', 'truncated') == true %}{{ shown }}/{{ total }} mesures{% else %}{{ total }} mesures{% endif %}
     tap_action:
       action: more-info
 
@@ -80,6 +88,11 @@ sections:
           {% set params = state_attr('sensor.water_quality', 'parameters') | default([], true) %}
           {% set ns = namespace(items=[]) %}
           {% for p in params %}{% set n = p.name | lower %}{% if 'bact' in n or 'coliforme' in n or 'entérocoque' in n or 'enterocoque' in n or 'escherichia' in n or 'clostridium' in n or 'spore' in n %}{% set ns.items = ns.items + [p] %}{% endif %}{% endfor %}
+          {% if state_attr('sensor.water_quality', 'stale') == true %}
+          <ha-alert alert-type="warning" title="Mode hors-ligne (cache local)">
+          L'API Hub'Eau est temporairement indisponible{% set ss = state_attr('sensor.water_quality', 'stale_since') %}{% if ss %} depuis le {{ as_timestamp(ss, 0) | timestamp_custom('%d/%m/%Y à %H:%M') }}{% endif %}. Les dernières analyses connues sont affichées.
+          </ha-alert>
+          {% endif %}
           *Note : la valeur `<1` indique un résultat sous le seuil de détection (conforme à `<=0`).*
 
           {% if ns.items | length > 0 %}
@@ -158,4 +171,7 @@ sections:
           {% endfor %}
           {% else %}
           *Aucun autre paramètre disponible.*
+          {% endif %}{% if state_attr('sensor.water_quality', 'truncated') == true %}
+
+          *Affichage limité aux {{ params | length }} paramètres prioritaires sur {{ state_attr('sensor.water_quality', 'total_parameters') }} mesurés (limite 16 Ko Home Assistant ; paramètres sous seuil de quantification omis en priorité).*
           {% endif %}
